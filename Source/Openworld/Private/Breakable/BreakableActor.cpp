@@ -28,7 +28,7 @@ void ABreakableActor::BeginPlay()
 	}
 }
 
-void ABreakableActor::ActorSpawn(FVector Location)
+void ABreakableActor::LootSpawn(FVector Location)
 {
 	bSpawned = true;
 	if (GeometryCollection)
@@ -54,12 +54,12 @@ void ABreakableActor::GetHit_Implementation(const FVector& ImpactPoint)
 {
 	if (bSpawned) return;
 
-	ActorSpawn(GetActorLocation());
+	LootSpawn(GetActorLocation());
 }
 
 void ABreakableActor::OnGeometryBreak(const FChaosBreakEvent& BreakEvent)
 {
 	if (bSpawned) return;
-	ActorSpawn(BreakEvent.Location);
+	LootSpawn(BreakEvent.Location);
 }
 

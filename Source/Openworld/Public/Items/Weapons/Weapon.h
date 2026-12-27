@@ -10,6 +10,7 @@
 class USoundBase;
 class UBoxComponent;
 class UFieldSystemComponent;
+class UNiagaraComponent;
 
 UCLASS()
 class OPENWORLD_API AWeapon : public AItem, public IEquipInterface
@@ -18,7 +19,7 @@ class OPENWORLD_API AWeapon : public AItem, public IEquipInterface
 
 public:
 	AWeapon();
-	void Attach(USceneComponent* InParent, FName InSocketName);
+	void Attach(USceneComponent* InParent, FName InSocketName, AActor* NewOwner, APawn* NewInstigator);
 	void AttachMeshToSocket(USceneComponent* InParent, const FName& InSocketName);
 
 	virtual void Equip_Implementation(ACharacters* Character) override;
@@ -52,4 +53,10 @@ private:
 
 	UPROPERTY(VisibleAnywhere)
 	USceneComponent* BoxTraceEnd;
+
+	UPROPERTY(EditAnywhere, Category = "VFX")
+	UNiagaraComponent* WeaponFX;
+
+	UPROPERTY(EditAnywhere, Category= "Weapon Attributes")
+	float Damage = 20.0f;
 };

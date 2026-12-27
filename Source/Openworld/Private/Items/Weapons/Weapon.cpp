@@ -9,6 +9,7 @@
 #include "Kismet/KismetSystemLibrary.h"
 #include "Interfaces/HitInterface.h"
 #include "Field/FieldSystemComponent.h"
+#include "NiagaraComponent.h"
 
 AWeapon::AWeapon()
 {
@@ -27,6 +28,9 @@ AWeapon::AWeapon()
 
 	FieldSystem = CreateDefaultSubobject<UFieldSystemComponent>(FName("Field System"));
 	FieldSystem->SetupAttachment(GetRootComponent());
+
+	WeaponFX = CreateDefaultSubobject<UNiagaraComponent>(FName("WeaponFX"));
+	WeaponFX->SetupAttachment(GetRootComponent());
 }
 
 void AWeapon::BeginPlay()
@@ -34,6 +38,11 @@ void AWeapon::BeginPlay()
 	Super::BeginPlay();
 
 	WeaponBox->OnComponentBeginOverlap.AddDynamic(this, &AWeapon::OnBoxBeginOverlap);
+	
+	if (ItemMesh)
+	{
+		ItemMesh->SetVisibility(false);
+	}
 }
 
 void AWeapon::OnSphereBeginOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
@@ -75,6 +84,14 @@ void AWeapon::OnBoxBeginOverlap(UPrimitiveComponent* OverlappedComponent, AActor
 	);
 	if (BoxHit.GetActor())
 	{
+		UGameplayStatics::ApplyDamage(
+			BoxHit.GetActor(),
+			Damage,
+			GetInstigator()->GetController(),
+			this,
+			UDamageType::StaticClass()
+		);
+
 		IHitInterface* HitInterface = Cast<IHitInterface>(BoxHit.GetActor());
 		if (HitInterface)
 		{
@@ -83,12 +100,15 @@ void AWeapon::OnBoxBeginOverlap(UPrimitiveComponent* OverlappedComponent, AActor
 		IgnoreActor.AddUnique(BoxHit.GetActor());
 
 		CreateField(BoxHit.ImpactPoint);
+
 	}
 }
 
-void AWeapon::Attach(USceneComponent* InParent, FName InSocketName)
+void AWeapon::Attach(USceneComponent* InParent, FName InSocketName, AActor* NewOwner, APawn* NewInstigator)
 {
 	AttachMeshToSocket(InParent, InSocketName);
+	SetOwner(NewOwner);
+	SetInstigator(NewInstigator);
 	ItemState = EItemState::EIS_Equipped;
 	if (EquipSound)
 	{
@@ -102,8 +122,21 @@ void AWeapon::Attach(USceneComponent* InParent, FName InSocketName)
 
 void AWeapon::AttachMeshToSocket(USceneComponent* InParent, const FName& InSocketName)
 {
-	FAttachmentTransformRules TransformRules(EAttachmentRule::SnapToTarget, true);
-	ItemMesh->AttachToComponent(InParent, TransformRules, InSocketName);
+	if (WeaponFX)
+	{
+		FDetachmentTransformRules DetachRools(EDetachmentRule::KeepWorld, true);
+		WeaponFX->DetachFromComponent(DetachRools);
+
+		WeaponFX->Deactivate();
+		WeaponFX->SetAutoDestroy(true);
+		WeaponFX = nullptr;
+	}
+	if (ItemMesh)
+	{
+		FAttachmentTransformRules TransformRules(EAttachmentRule::SnapToTarget, true);
+		ItemMesh->SetVisibility(true);
+		ItemMesh->AttachToComponent(InParent, TransformRules, InSocketName);
+	}
 }
 
 void AWeapon::Equip_Implementation(ACharacters* Character)
@@ -114,10 +147,9 @@ void AWeapon::Equip_Implementation(ACharacters* Character)
 		AItem* OverlappingItem = Character->GetOverlappingItem();
 
 		if (ActionState != EActionState::EAS_Unoccupied) return;
-			Attach(Character->GetMesh(), FName("RightHandSocket"));
+			Attach(Character->GetMesh(), FName("RightHandSocket"), Character, Character);
 			Character->SetCharacterState(ECharacterState::ECS_EquippedOneHandedWeapon);
 			Character->SetOverlappingItem(nullptr);
 			Character->SetEquippedWeapon(this);
-	
 	}
 }

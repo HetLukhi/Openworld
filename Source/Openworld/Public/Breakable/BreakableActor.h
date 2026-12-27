@@ -26,7 +26,7 @@ public:
 protected:
 	virtual void BeginPlay() override;
 
-	void ActorSpawn(FVector Location);
+	void LootSpawn(FVector Location);
 
 private:
 	UPROPERTY(VisibleAnywhere)
